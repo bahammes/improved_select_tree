@@ -1,0 +1,21 @@
+{
+    "name": "bahammes/improved-select-tree",
+    "description": "Improved select tree element for TYPO3 backend forms with expanded levels and optimized performance",
+    "type": "typo3-cms-extension",
+    "license": "GPL-2.0-or-later",
+    "homepage": "https://www.brain-appeal.com/",
+    "require": {
+        "typo3/cms-core": "^13.4",
+        "typo3/cms-backend": "^13.4"
+    },
+    "autoload": {
+        "psr-4": {
+            "BrainAppeal\\ImprovedSelectTree\\": "Classes/"
+        }
+    },
+    "extra": {
+        "typo3/cms": {
+            "extension-key": "improved_select_tree"
+        }
+    }
+}

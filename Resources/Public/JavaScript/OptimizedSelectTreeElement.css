@@ -1,0 +1,218 @@
+/* Main container for the tree */
+.ba-tree-wrapper.ba-optimized-tree {
+    height: 100%;
+    overflow-y: auto;
+    background: white;
+}
+
+.badge-tree-item {
+    white-space: normal;
+    text-align: left;
+}
+
+/* Tree Node Container */
+.ba-tree-node {
+    padding: 4px 0;
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    border-bottom: 1px solid #f0f0f0;
+    min-height: 28px;
+    transition: background-color 0.15s ease;
+}
+
+/* Hover effect for tree nodes */
+.ba-tree-node:hover {
+    background-color: #f8f9fa;
+}
+
+/* Tree node padding based on level */
+.ba-tree-node[data-ba-level="0"] {
+    padding-left: 10px;
+}
+
+.ba-tree-node[data-ba-level="1"] {
+    padding-left: 30px;
+}
+
+.ba-tree-node[data-ba-level="2"] {
+    padding-left: 50px;
+}
+
+.ba-tree-node[data-ba-level="3"] {
+    padding-left: 70px;
+}
+
+.ba-tree-node[data-ba-level="4"] {
+    padding-left: 90px;
+}
+
+.ba-tree-node[data-ba-level="5"] {
+    padding-left: 110px;
+}
+
+.ba-tree-node[data-ba-level="6"] {
+    padding-left: 130px;
+}
+
+.ba-tree-node[data-ba-level="7"] {
+    padding-left: 150px;
+}
+
+/* Fallback for higher levels */
+.ba-tree-node:not([data-ba-level]) {
+    padding-left: 10px;
+}
+
+/* Toggle button for expandable nodes */
+.ba-tree-toggle {
+    border: none;
+    background: none;
+    margin-right: 5px;
+    cursor: pointer;
+    font-size: 12px;
+    width: 16px;
+    height: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #666;
+    transition: color 0.15s ease, transform 0.15s ease;
+}
+
+.ba-tree-toggle:hover {
+    color: #333;
+    transform: scale(1.1);
+}
+
+.ba-tree-toggle:focus {
+    outline: 2px solid #007cba;
+    outline-offset: 1px;
+}
+
+/* Spacer for non-expandable nodes */
+.ba-tree-node .spacer {
+    width: 21px;
+    display: inline-block;
+}
+
+/* Checkbox Styling */
+.ba-tree-checkbox {
+    margin-right: 8px;
+    cursor: pointer;
+}
+
+.ba-tree-checkbox:focus {
+    outline: 2px solid #007cba;
+    outline-offset: 1px;
+}
+
+/* Icon Container */
+.ba-tree-icon {
+    margin-right: 5px;
+    display: flex;
+    align-items: center;
+}
+
+/* Label Styling */
+.ba-tree-label {
+    flex: 1;
+    font-size: 13px;
+    line-height: 1.4;
+    color: #333;
+    user-select: none;
+}
+
+/* Search Highlight */
+.ba-tree-label .search-highlight {
+    background-color: #ffeb3b;
+    padding: 1px 2px;
+    border-radius: 2px;
+    font-weight: bold;
+}
+
+/* Children Container */
+.ba-tree-children {
+    /* Children inherit padding from parent nodes */
+}
+
+/* Selected Node Styling */
+.ba-tree-node.selected {
+    background-color: #e3f2fd;
+    border-color: #2196f3;
+}
+
+.ba-tree-node.selected .ba-tree-label {
+    color: #1976d2;
+    font-weight: 500;
+}
+
+/* Disabled State */
+.ba-tree-node.disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.ba-tree-node.disabled .ba-tree-checkbox,
+.ba-tree-node.disabled .ba-tree-toggle {
+    cursor: not-allowed;
+}
+
+/* Loading State */
+.ba-tree-loading {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    color: #666;
+    font-style: italic;
+}
+
+/* Empty State */
+.ba-tree-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    color: #999;
+    font-style: italic;
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+
+    .ba-tree-node {
+        min-height: 32px;
+    }
+
+    .ba-tree-label {
+        font-size: 14px;
+    }
+}
+
+/* High Contrast Mode Support */
+@media (prefers-contrast: high) {
+    .ba-tree-wrapper.ba-optimized-tree {
+        border: 2px solid #000;
+    }
+
+    .ba-tree-node {
+        border-bottom: 1px solid #666;
+    }
+
+    .ba-tree-label {
+        color: #000;
+    }
+
+    .ba-tree-toggle {
+        color: #000;
+    }
+}
+
+/* Reduced Motion Support */
+@media (prefers-reduced-motion: reduce) {
+    .ba-tree-node,
+    .ba-tree-toggle {
+        transition: none;
+    }
+}
