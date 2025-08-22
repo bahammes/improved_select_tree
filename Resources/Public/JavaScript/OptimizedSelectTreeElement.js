@@ -254,6 +254,7 @@ class OptimizedSelectTreeElement {
                 icon: node.icon || '',
                 hidden: false,
                 indeterminate: false,
+                hasCheckedChildren: false,
                 originalIndex: index
             };
 
@@ -340,7 +341,7 @@ class OptimizedSelectTreeElement {
                 .sort((a, b) => a.originalIndex - b.originalIndex);
 
             if (rootNodes.length === 0) {
-                this.treeContent.innerHTML = '<p>Keine Tree-Daten gefunden</p>';
+                this.treeContent.innerHTML = '<p>No Tree data found</p>';
                 return;
             }
 
@@ -467,6 +468,9 @@ class OptimizedSelectTreeElement {
                 checkbox.checked = node.checked;
                 checkbox.indeterminate = node.indeterminate;
             }
+
+            // Toggle class to indicate active children
+            element.classList.toggle('has-active-children', !!node.hasCheckedChildren);
 
             // Update toggle button
             const toggleBtn = element.querySelector('.ba-tree-toggle');
@@ -814,6 +818,9 @@ class OptimizedSelectTreeElement {
 
         // Update the clicked checkbox
         node.checked = checked;
+        if (checked) {
+            node.indeterminate = false;
+        }
 
         // Update parent checkboxes to show indeterminate state
         this.updateParentCheckboxes(nodeId);
@@ -841,6 +848,8 @@ class OptimizedSelectTreeElement {
                     checkbox.checked = node.checked;
                     checkbox.indeterminate = node.indeterminate;
                 }
+                // Toggle class to indicate active children
+                nodeElement.classList.toggle('has-active-children', !!node.hasCheckedChildren);
             }
         });
     }
@@ -893,68 +902,41 @@ class OptimizedSelectTreeElement {
         }
 
         if (selectableChildren.length === 0) {
-            parent.checked = false;
-            parent.indeterminate = false;
+            parent.hasCheckedChildren = false;
+            parent.indeterminate = !parent.checked && parent.hasCheckedChildren;
 
-            // Schedule parent update instead of recursive call
-            this.scheduleBatchUpdate(() => {
-                this.updateParentCheckboxes(parent.identifier);
-            });
+            // Direct recursive call to ensure immediate propagation up the tree
+            this.updateParentCheckboxes(parent.identifier);
             return;
         }
 
-        let checkedCount = 0;
-        let indeterminateCount = 0;
         let hasAnyActiveDescendant = false;
 
         // Check each child and its descendants - avoid redundant checks
         for (const child of selectableChildren) {
-            if (child.checked) {
-                checkedCount++;
+            if (child.checked || child.indeterminate || child.hasCheckedChildren) {
                 hasAnyActiveDescendant = true;
-                // Early exit optimization - if we know we'll have indeterminate state
-                if (checkedCount > 0 && checkedCount < selectableChildren.length) {
-                    hasAnyActiveDescendant = true;
-                    break;
-                }
-            } else if (child.indeterminate) {
-                indeterminateCount++;
+                break;
+            }
+            // Only check descendants if we need to
+            const hasChecked = this.hasCheckedDescendants(child.identifier);
+            if (hasChecked) {
                 hasAnyActiveDescendant = true;
-                break; // Early exit - one indeterminate child means parent is indeterminate
-            } else {
-                // Only check descendants if we need to
-                const hasChecked = this.hasCheckedDescendants(child.identifier);
-                if (hasChecked) {
-                    hasAnyActiveDescendant = true;
-                    break; // Early exit - one child with checked descendants means parent is indeterminate
-                }
+                break;
             }
         }
 
         // Update parent state based on children states
-        const oldChecked = parent.checked;
+        const oldHasCheckedChildren = parent.hasCheckedChildren;
         const oldIndeterminate = parent.indeterminate;
 
-        if (checkedCount === selectableChildren.length && indeterminateCount === 0) {
-            // All direct selectable children are checked and none are indeterminate
-            parent.checked = true;
-            parent.indeterminate = false;
-        } else if (hasAnyActiveDescendant) {
-            // Some children are checked, indeterminate, or have checked descendants
-            parent.checked = false;
-            parent.indeterminate = true;
-        } else {
-            // No children are checked and none have checked descendants
-            parent.checked = false;
-            parent.indeterminate = false;
-        }
+        parent.hasCheckedChildren = hasAnyActiveDescendant;
+        parent.indeterminate = !parent.checked && parent.hasCheckedChildren;
 
         // Only continue up the tree if the state changed
-        if (oldChecked !== parent.checked || oldIndeterminate !== parent.indeterminate) {
-            // Schedule parent update instead of recursive call
-            this.scheduleBatchUpdate(() => {
-                this.updateParentCheckboxes(parent.identifier);
-            });
+        if (oldHasCheckedChildren !== parent.hasCheckedChildren || oldIndeterminate !== parent.indeterminate) {
+            // Direct recursive call to ensure immediate propagation up the tree
+            this.updateParentCheckboxes(parent.identifier);
         }
     }
 
@@ -971,43 +953,25 @@ class OptimizedSelectTreeElement {
             return this.memoizedResults.get(memoKey);
         }
 
-        // Fast path: if node is checked, all descendants are effectively "checked"
-        if (node.checked) {
-            this.memoizedResults.set(memoKey, true);
-            return true;
-        }
-
-        // Fast path: if node is indeterminate, it must have checked descendants
-        if (node.indeterminate) {
-            this.memoizedResults.set(memoKey, true);
-            return true;
-        }
-
-        // Check children with early exit optimization
+        // Check direct children first with early exit optimization
         for (const childId of node.children) {
             const child = this.treeData.get(childId);
             if (child) {
-                // If child is selectable and checked, return true
-                if (child.selectable && child.checked) {
+                // If child is selectable and active, return true
+                if ((child.selectable && child.checked) || child.indeterminate || child.hasCheckedChildren) {
                     this.memoizedResults.set(memoKey, true);
                     return true;
                 }
             }
         }
 
-        // If no immediate children are checked, check descendants with limited recursion
+        // If no immediate children are active, check deeper descendants
         let hasChecked = false;
         for (const childId of node.children) {
             const child = this.treeData.get(childId);
             if (child && child.children && child.children.length > 0) {
-                // Only recurse if the child has children and isn't already checked
-                if (!child.checked && !child.indeterminate) {
-                    hasChecked = this.hasCheckedDescendants(childId);
-                    if (hasChecked) {
-                        break;
-                    }
-                } else if (child.indeterminate) {
-                    hasChecked = true;
+                hasChecked = this.hasCheckedDescendants(childId);
+                if (hasChecked) {
                     break;
                 }
             }
@@ -1023,18 +987,21 @@ class OptimizedSelectTreeElement {
         // First, reset all parent states to ensure clean calculation
         this.treeData.forEach(node => {
             if (node.hasChildren) {
-                node.checked = false;
+                // Do not override a parent's own checked state here
+                node.hasCheckedChildren = false;
                 node.indeterminate = false;
             }
         });
+        const selectedNodes = Array.from(this.treeData.values())
+            .filter(node => node.checked && node.selectable);
 
         // Get all leaf nodes (nodes without children) that are selected
-        const selectedLeafNodes = Array.from(this.treeData.values())
-            .filter(node => node.checked && node.selectable && (!node.hasChildren || node.children.length === 0));
+        const selectedLeafNodes = selectedNodes
+            .filter(node => (!node.hasChildren || node.children.length === 0));
 
         // Also include selected parent nodes that have children
-        const selectedParentNodes = Array.from(this.treeData.values())
-            .filter(node => node.checked && node.selectable && node.hasChildren && node.children.length > 0);
+        const selectedParentNodes = selectedNodes
+            .filter(node => node.hasChildren && node.children.length > 0);
 
         // Update parent chain for each selected node
         [...selectedLeafNodes, ...selectedParentNodes].forEach(node => {
@@ -1065,29 +1032,27 @@ class OptimizedSelectTreeElement {
         const selectableChildren = children.filter(child => child.selectable);
 
         if (selectableChildren.length === 0) {
-            parent.checked = false;
-            parent.indeterminate = false;
+            parent.hasCheckedChildren = false;
+            parent.indeterminate = !parent.checked && parent.hasCheckedChildren;
             return;
         }
 
-        const checkedChildren = selectableChildren.filter(child => child.checked);
-        const indeterminateChildren = selectableChildren.filter(child => child.indeterminate);
+        let hasAnyActiveDescendant = false;
+        for (const child of selectableChildren) {
+            if (child.checked || child.indeterminate || child.hasCheckedChildren) {
+                hasAnyActiveDescendant = true;
+                break;
+            }
+            if (child.children && child.children.length > 0) {
+                if (this.hasCheckedDescendants(child.identifier)) {
+                    hasAnyActiveDescendant = true;
+                    break;
+                }
+            }
+        }
 
-        // If all selectable children are checked and none are indeterminate
-        if (checkedChildren.length === selectableChildren.length && indeterminateChildren.length === 0) {
-            parent.checked = true;
-            parent.indeterminate = false;
-        }
-        // If no children are checked and none are indeterminate
-        else if (checkedChildren.length === 0 && indeterminateChildren.length === 0) {
-            parent.checked = false;
-            parent.indeterminate = false;
-        }
-        // Mixed state or any child is indeterminate
-        else {
-            parent.checked = false;
-            parent.indeterminate = true;
-        }
+        parent.hasCheckedChildren = hasAnyActiveDescendant;
+        parent.indeterminate = !parent.checked && parent.hasCheckedChildren;
     }
 
     // Update parent chain recursively from a given node up to the root
